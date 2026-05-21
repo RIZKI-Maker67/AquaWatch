@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaWatch AI — Smart Water Monitoring System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #050f14;
+  --surface: #0a1e2a;
+  --surface2: #0f2a3a;
+  --border: #1a3d52;
+  --teal: #00c9b1;
+  --teal2: #00e5cc;
+  --blue: #0095ff;
+  --amber: #ffb347;
+  --red: #ff5252;
+  --green: #4cff91;
+  --text: #e0f0f8;
+  --muted: #5a8a9f;
+  --font-head: 'Syne', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+  --font-body: 'DM Sans', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grid bg */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,201,177,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,201,177,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+/* NAV */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2rem; height: 60px;
+  background: rgba(5,15,20,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-logo {
+  font-family: var(--font-head);
+  font-size: 1.2rem; font-weight: 800;
+  color: var(--teal);
+  letter-spacing: -0.5px;
+}
+.nav-logo span { color: var(--text); }
+.nav-links { display: flex; gap: 1.5rem; }
+.nav-links a {
+  font-size: 0.82rem; font-family: var(--font-mono);
+  color: var(--muted); text-decoration: none;
+  transition: color 0.2s;
+}
+.nav-links a:hover, .nav-links a.active { color: var(--teal); }
+.nav-badge {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.75rem; font-family: var(--font-mono);
+  color: var(--green);
+}
+.pulse-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.3); }
+}
+
+/* LAYOUT */
+.container { max-width: 1400px; margin: 0 auto; padding: 2rem; position: relative; z-index: 1; }
+
+/* HEADER */
+.header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  margin-bottom: 2rem;
+}
+.header-left h1 {
+  font-family: var(--font-head);
+  font-size: 2rem; font-weight: 800;
+  color: var(--text);
+  margin-bottom: 0.25rem;
+}
+.header-left p { color: var(--muted); font-size: 0.9rem; }
+.header-right { text-align: right; }
+.timestamp {
+  font-family: var(--font-mono);
+  font-size: 0.75rem; color: var(--muted);
+}
+
+/* ALERT BANNER */
+.alert-banner {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: rgba(255,82,82,0.08);
+  border: 1px solid rgba(255,82,82,0.3);
+  border-radius: 8px;
+  margin-bottom: 2rem;
+  animation: alertPulse 3s infinite;
+}
+@keyframes alertPulse {
+  0%, 100% { border-color: rgba(255,82,82,0.3); }
+  50% { border-color: rgba(255,82,82,0.6); }
+}
+.alert-banner.info {
+  background: rgba(0,201,177,0.06);
+  border-color: rgba(0,201,177,0.2);
+  animation: none;
+}
+.alert-icon { font-size: 1.2rem; }
+.alert-text { flex: 1; }
+.alert-text strong { color: var(--red); font-size: 0.85rem; display: block; }
+.alert-banner.info .alert-text strong { color: var(--teal); }
+.alert-text span { font-size: 0.78rem; color: var(--muted); }
+.alert-time { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+
+/* METRICS GRID */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1rem; margin-bottom: 2rem;
+}
+.metric-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  position: relative; overflow: hidden;
+  transition: transform 0.2s, border-color 0.2s;
+  cursor: pointer;
+}
+.metric-card:hover { transform: translateY(-2px); border-color: var(--teal); }
+.metric-card::before {
+  content: ''; position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+}
+.metric-card.safe::before { background: var(--green); }
+.metric-card.warning::before { background: var(--amber); }
+.metric-card.danger::before { background: var(--red); }
+.metric-card.normal::before { background: var(--teal); }
+
+.metric-label {
+  font-size: 0.72rem; font-family: var(--font-mono);
+  color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.08em; margin-bottom: 0.5rem;
+}
+.metric-value {
+  font-family: var(--font-mono);
+  font-size: 1.8rem; font-weight: 700;
+  color: var(--text);
+  line-height: 1;
+}
+.metric-value .unit { font-size: 0.9rem; color: var(--muted); }
+.metric-status {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  margin-top: 0.5rem;
+  font-size: 0.72rem; font-family: var(--font-mono);
+}
+.metric-status.safe { color: var(--green); }
+.metric-status.warning { color: var(--amber); }
+.metric-status.danger { color: var(--red); }
+.metric-status.normal { color: var(--teal); }
+.metric-trend { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; }
+
+/* AI SCORE */
+.ai-score-ring {
+  position: absolute; bottom: 0.8rem; right: 0.8rem;
+  width: 44px; height: 44px;
+}
+.ai-score-ring svg { transform: rotate(-90deg); }
+.ai-score-ring circle {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ring-bg { stroke: var(--border); }
+.ring-fill { stroke: var(--teal); transition: stroke-dashoffset 1s ease; }
+.ring-text {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700;
+  color: var(--teal);
+}
+
+/* CHARTS ROW */
+.charts-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem; margin-bottom: 2rem;
+}
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 1.5rem;
+}
+.chart-card h3 {
+  font-family: var(--font-head);
+  font-size: 0.9rem; font-weight: 700;
+  color: var(--text); margin-bottom: 0.25rem;
+}
+.chart-card p { font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem; }
+.chart-wrap { position: relative; height: 220px; }
+
+/* MAP + TABLE ROW */
+.bottom-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem; margin-bottom: 2rem;
+}
+
+/* MAP */
+.map-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 1.5rem;
+}
+.map-card h3 {
+  font-family: var(--font-head);
+  font-size: 0.9rem; font-weight: 700;
+  color: var(--text); margin-bottom: 1rem;
+}
+.map-container {
+  position: relative; height: 280px;
+  background: var(--surface2);
+  border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border);
+}
+.map-svg { width: 100%; height: 100%; }
+
+/* Kazakhstan map outline simplified */
+.map-region {
+  fill: rgba(0,201,177,0.07);
+  stroke: rgba(0,201,177,0.25);
+  stroke-width: 1.5;
+}
+
+/* Sensor dots */
+.sensor-dot {
+  cursor: pointer;
+  animation: sensorPulse 3s infinite;
+}
+@keyframes sensorPulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+.sensor-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  fill: var(--muted);
+}
+.tooltip-map {
+  position: absolute;
+  background: rgba(10,30,42,0.95);
+  border: 1px solid var(--teal);
+  border-radius: 6px; padding: 0.6rem 0.8rem;
+  font-size: 0.75rem; pointer-events: none;
+  display: none; z-index: 10;
+  min-width: 140px;
+}
+.tooltip-map.show { display: block; }
+.tooltip-map strong { color: var(--teal); display: block; margin-bottom: 0.2rem; }
+
+/* TABLE */
+.table-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 1.5rem;
+  overflow: hidden;
+}
+.table-card h3 {
+  font-family: var(--font-head);
+  font-size: 0.9rem; font-weight: 700;
+  color: var(--text); margin-bottom: 1rem;
+}
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  text-align: left; padding: 0.5rem 0.75rem;
+  font-size: 0.7rem; font-family: var(--font-mono);
+  color: var(--muted); text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: 0.05em;
+}
+.data-table td {
+  padding: 0.6rem 0.75rem;
+  font-size: 0.8rem;
+  border-bottom: 1px solid rgba(26,61,82,0.4);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: rgba(0,201,177,0.04); }
+.badge {
+  display: inline-flex; padding: 0.2rem 0.5rem;
+  border-radius: 4px; font-size: 0.68rem;
+  font-family: var(--font-mono); font-weight: 700;
+}
+.badge.safe { background: rgba(76,255,145,0.12); color: var(--green); }
+.badge.warning { background: rgba(255,179,71,0.12); color: var(--amber); }
+.badge.danger { background: rgba(255,82,82,0.12); color: var(--red); }
+
+/* AI PANEL */
+.ai-panel {
+  background: var(--surface);
+  border: 1px solid rgba(0,201,177,0.3);
+  border-radius: 12px; padding: 1.5rem;
+  margin-bottom: 2rem;
+  position: relative; overflow: hidden;
+}
+.ai-panel::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--teal), var(--blue), var(--teal));
+  background-size: 200% 100%;
+  animation: shimmer 3s infinite linear;
+}
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.ai-panel-header {
+  display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem;
+}
+.ai-badge {
+  display: flex; align-items: center; gap: 0.4rem;
+  background: rgba(0,201,177,0.1);
+  border: 1px solid rgba(0,201,177,0.3);
+  border-radius: 6px; padding: 0.25rem 0.6rem;
+  font-size: 0.72rem; font-family: var(--font-mono);
+  color: var(--teal);
+}
+.ai-panel h3 { font-family: var(--font-head); font-size: 1rem; font-weight: 700; }
+.ai-insights {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+}
+.ai-insight {
+  background: var(--surface2);
+  border-radius: 8px; padding: 1rem;
+  border-left: 3px solid;
+}
+.ai-insight.warn { border-color: var(--amber); }
+.ai-insight.ok { border-color: var(--green); }
+.ai-insight.pred { border-color: var(--blue); }
+.ai-insight .insight-type {
+  font-size: 0.68rem; font-family: var(--font-mono);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-bottom: 0.35rem;
+}
+.ai-insight.warn .insight-type { color: var(--amber); }
+.ai-insight.ok .insight-type { color: var(--green); }
+.ai-insight.pred .insight-type { color: var(--blue); }
+.ai-insight p { font-size: 0.8rem; color: var(--text); line-height: 1.5; }
+.ai-confidence {
+  font-size: 0.72rem; color: var(--muted);
+  margin-top: 0.4rem; font-family: var(--font-mono);
+}
+
+/* CONTROLS */
+.controls-row {
+  display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap;
+}
+.ctrl-btn {
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted); font-size: 0.8rem;
+  font-family: var(--font-mono);
+  cursor: pointer; transition: all 0.2s;
+}
+.ctrl-btn:hover, .ctrl-btn.active {
+  border-color: var(--teal); color: var(--teal);
+  background: rgba(0,201,177,0.08);
+}
+.ctrl-select {
+  padding: 0.5rem 1rem;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); font-size: 0.8rem;
+  font-family: var(--font-mono); cursor: pointer;
+  outline: none;
+}
+.ctrl-select:focus { border-color: var(--teal); }
+.refresh-btn {
+  margin-left: auto;
+  padding: 0.5rem 1.25rem;
+  background: rgba(0,201,177,0.1);
+  border: 1px solid rgba(0,201,177,0.4);
+  border-radius: 8px; color: var(--teal);
+  font-size: 0.8rem; font-family: var(--font-mono);
+  cursor: pointer; transition: all 0.2s;
+}
+.refresh-btn:hover { background: rgba(0,201,177,0.2); }
+
+/* FOOTER */
+footer {
+  text-align: center; padding: 2rem;
+  font-size: 0.75rem; color: var(--muted);
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+footer span { color: var(--teal); }
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+  .charts-row { grid-template-columns: 1fr; }
+  .bottom-row { grid-template-columns: 1fr; }
+  .ai-insights { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .nav-links { display: none; }
+  .container { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">Aqua<span>Watch</span> AI</div>
+  <div class="nav-links">
+    <a href="#" class="active">Dashboard</a>
+    <a href="#">Sensors</a>
+    <a href="#">Predictions</a>
+    <a href="#">Reports</a>
+    <a href="#">Alerts</a>
+  </div>
+  <div class="nav-badge">
+    <div class="pulse-dot"></div>
+    LIVE — 12 Sensors Online
+  </div>
+</nav>
+
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Water Quality Command Center</h1>
+      <p>AI-powered monitoring across Kazakhstan river basins and reservoirs</p>
+    </div>
+    <div class="header-right">
+      <div class="timestamp" id="timestamp">—</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:0.25rem">Aral Sea Basin · Central Asia</div>
+    </div>
+  </div>
+
+  <!-- ALERT -->
+  <div class="alert-banner" id="mainAlert">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-text">
+      <strong>ALERT: Elevated Turbidity Detected — Syr Darya Station 4</strong>
+      <span>Turbidity at 87 NTU — 74% above safe threshold. AI predicts further increase in 2–4 hrs. Upstream agricultural runoff suspected.</span>
+    </div>
+    <div class="alert-time" id="alertTime">—</div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls-row">
+    <button class="ctrl-btn active" onclick="setRange(this,'24h')">24H</button>
+    <button class="ctrl-btn" onclick="setRange(this,'7d')">7 DAYS</button>
+    <button class="ctrl-btn" onclick="setRange(this,'30d')">30 DAYS</button>
+    <select class="ctrl-select" id="basinSelect" onchange="switchBasin(this.value)">
+      <option value="syr">Syr Darya Basin</option>
+      <option value="amu">Amu Darya Basin</option>
+      <option value="irtysh">Irtysh Basin</option>
+      <option value="ural">Ural River</option>
+    </select>
+    <button class="refresh-btn" onclick="refreshData()">↻ Refresh Data</button>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics-grid">
+    <div class="metric-card warning" id="card-ph">
+      <div class="metric-label">pH Level</div>
+      <div class="metric-value" id="val-ph">7.8 <span class="unit">pH</span></div>
+      <div class="metric-status warning">⚠ Slightly High</div>
+      <div class="metric-trend" id="trend-ph">↑ +0.3 from yesterday</div>
+      <div class="ai-score-ring"><svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="18" /><circle class="ring-fill" cx="22" cy="22" r="18" stroke-dasharray="113" stroke-dashoffset="34" /></svg><div class="ring-text">70%</div></div>
+    </div>
+    <div class="metric-card safe" id="card-do">
+      <div class="metric-label">Dissolved O₂</div>
+      <div class="metric-value" id="val-do">8.2 <span class="unit">mg/L</span></div>
+      <div class="metric-status safe">✓ Safe</div>
+      <div class="metric-trend" id="trend-do">→ Stable 6h</div>
+      <div class="ai-score-ring"><svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="18" /><circle class="ring-fill" cx="22" cy="22" r="18" stroke-dasharray="113" stroke-dashoffset="14" /></svg><div class="ring-text">88%</div></div>
+    </div>
+    <div class="metric-card danger" id="card-turb">
+      <div class="metric-label">Turbidity</div>
+      <div class="metric-value" id="val-turb">87 <span class="unit">NTU</span></div>
+      <div class="metric-status danger">✕ DANGER</div>
+      <div class="metric-trend" id="trend-turb">↑ +31 NTU in 3hrs</div>
+      <div class="ai-score-ring"><svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="18" /><circle class="ring-fill" cx="22" cy="22" r="18" stroke-dasharray="113" stroke-dashoffset="79" stroke="var(--red)"/></svg><div class="ring-text" style="color:var(--red)">30%</div></div>
+    </div>
+    <div class="metric-card normal" id="card-temp">
+      <div class="metric-label">Water Temp</div>
+      <div class="metric-value" id="val-temp">14.6 <span class="unit">°C</span></div>
+      <div class="metric-status normal">• Normal</div>
+      <div class="metric-trend" id="trend-temp">↓ -1.2°C vs 24h avg</div>
+      <div class="ai-score-ring"><svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="18" /><circle class="ring-fill" cx="22" cy="22" r="18" stroke-dasharray="113" stroke-dashoffset="23" /></svg><div class="ring-text">80%</div></div>
+    </div>
+    <div class="metric-card safe" id="card-tds">
+      <div class="metric-label">Total Dissolved Solids</div>
+      <div class="metric-value" id="val-tds">312 <span class="unit">ppm</span></div>
+      <div class="metric-status safe">✓ Safe</div>
+      <div class="metric-trend" id="trend-tds">↓ -18 from peak</div>
+      <div class="ai-score-ring"><svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="18" /><circle class="ring-fill" cx="22" cy="22" r="18" stroke-dasharray="113" stroke-dashoffset="18" /></svg><div class="ring-text">84%</div></div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Multi-Parameter Time Series</h3>
+      <p>24-hour sensor readings with AI-predicted trendlines</p>
+      <div class="chart-wrap">
+        <canvas id="timeSeriesChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Quality Index Distribution</h3>
+      <p>Current basin health by category</p>
+      <div class="chart-wrap">
+        <canvas id="donutChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI PANEL -->
+  <div class="ai-panel">
+    <div class="ai-panel-header">
+      <div class="ai-badge">⬡ AI ENGINE</div>
+      <h3>Predictive Insights & Recommendations</h3>
+    </div>
+    <div class="ai-insights">
+      <div class="ai-insight warn">
+        <div class="insight-type">⚠ Anomaly Detected</div>
+        <p>Turbidity spike at Syr Darya S4 correlates with upstream precipitation 6hrs ago. Pattern matches agricultural runoff — 91% confidence. Recommend downstream treatment facility alert.</p>
+        <div class="ai-confidence">Confidence: 91% · Model: AquaNet-v2.3</div>
+      </div>
+      <div class="ai-insight pred">
+        <div class="insight-type">📈 48-Hour Forecast</div>
+        <p>pH levels in Irtysh tributary expected to rise to 8.4–8.7 by Thursday. Seasonal snowmelt influx from Altai mountains is the primary driver. Pre-emptive monitoring recommended.</p>
+        <div class="ai-confidence">Confidence: 84% · LSTM Forecast Model</div>
+      </div>
+      <div class="ai-insight ok">
+        <div class="insight-type">✓ Optimization Tip</div>
+        <p>Reservoir Station 2 readings are within optimal WHO drinking standards. Current DO levels support aquatic biodiversity recovery. Recommend reducing treatment chemical dosage by 12%.</p>
+        <div class="ai-confidence">Confidence: 96% · Optimization Engine</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM ROW -->
+  <div class="bottom-row">
+    <!-- MAP -->
+    <div class="map-card">
+      <h3>🗺 Sensor Network — Kazakhstan Basins</h3>
+      <div class="map-container" id="mapContainer">
+        <svg class="map-svg" viewBox="0 0 500 280" xmlns="http://www.w3.org/2000/svg">
+          <!-- Kazakhstan simplified outline -->
+          <path class="map-region" d="M60,80 L100,50 L160,45 L220,55 L270,40 L330,50 L390,60 L440,90 L460,130 L450,170 L430,200 L380,220 L320,230 L260,225 L200,230 L140,220 L90,200 L60,170 L50,130 Z"/>
+          <!-- River lines -->
+          <path d="M180,70 Q200,120 220,160 Q240,190 260,220" fill="none" stroke="rgba(0,149,255,0.3)" stroke-width="2"/>
+          <path d="M300,60 Q320,100 310,150 Q305,185 300,220" fill="none" stroke="rgba(0,149,255,0.3)" stroke-width="2"/>
+          <path d="M100,130 Q160,140 220,145 Q280,148 340,145" fill="none" stroke="rgba(0,149,255,0.25)" stroke-width="1.5"/>
+
+          <!-- Aral Sea -->
+          <ellipse cx="130" cy="175" rx="28" ry="18" fill="rgba(0,149,255,0.15)" stroke="rgba(0,149,255,0.3)" stroke-width="1"/>
+          <text x="130" y="196" text-anchor="middle" fill="rgba(90,138,159,0.8)" font-size="7" font-family="Space Mono">Aral Sea</text>
+
+          <!-- Sensors: safe=green, warning=amber, danger=red -->
+          <!-- S1 Nur-Sultan -->
+          <circle class="sensor-dot" cx="280" cy="85" r="8" fill="rgba(76,255,145,0.2)" stroke="var(--green)" stroke-width="2"
+            onmouseenter="showTooltip(event,'Station 1 — Nur-Sultan','pH: 7.4 | DO: 8.8 | Turb: 12 NTU','SAFE')"
+            onmouseleave="hideTooltip()"/>
+          <circle cx="280" cy="85" r="3" fill="var(--green)"/>
+          <text class="sensor-label" x="292" y="88">S1</text>
+
+          <!-- S2 Almaty -->
+          <circle class="sensor-dot" cx="360" cy="175" r="8" fill="rgba(76,255,145,0.2)" stroke="var(--green)" stroke-width="2"
+            onmouseenter="showTooltip(event,'Station 2 — Almaty','pH: 7.1 | DO: 9.1 | Turb: 8 NTU','SAFE')"
+            onmouseleave="hideTooltip()"/>
+          <circle cx="360" cy="175" r="3" fill="var(--green)"/>
+          <text class="sensor-label" x="372" y="178">S2</text>
+
+          <!-- S3 Shymkent -->
+          <circle class="sensor-dot" cx="240" cy="200" r="8" fill="rgba(255,179,71,0.2)" stroke="var(--amber)" stroke-width="2"
+            onmouseenter="showTooltip(event,'Station 3 — Shymkent','pH: 8.0 | DO: 7.2 | Turb: 52 NTU','WARNING')"
+            onmouseleave="hideTooltip()"/>
+          <circle cx="240" cy="200" r="3" fill="var(--amber)"/>
+          <text class="sensor-label" x="252" y="203">S3</text>
+
+          <!-- S4 Syr Darya DANGER -->
+          <circle class="sensor-dot" cx="180" cy="160" r="10" fill="rgba(255,82,82,0.2)" stroke="var(--red)" stroke-width="2.5"
+            onmouseenter="showTooltip(event,'Station 4 — Syr Darya','pH: 7.8 | DO: 6.8 | Turb: 87 NTU','DANGER ⚠')"
+            onmouseleave="hideTooltip()"/>
+          <circle cx="180" cy="160" r="4" fill="var(--red)"/>
+          <text class="sensor-label" x="194" y="163" fill="var(--red)">S4 ⚠</text>
+
+          <!-- S5 Ural -->
+          <circle class="sensor-dot" cx="100" cy="115" r="8" fill="rgba(76,255,145,0.2)" stroke="var(--green)" stroke-width="2"
+            onmouseenter="showTooltip(event,'Station 5 — Ural River','pH: 7.2 | DO: 8.5 | Turb: 15 NTU','SAFE')"
+            onmouseleave="hideTooltip()"/>
+          <circle cx="100" cy="115" r="3" fill="var(--green)"/>
+          <text class="sensor-label" x="112" y="118">S5</text>
+
+          <!-- S6 Karaganda -->
+          <circle class="sensor-dot" cx="310" cy="120" r="8" fill="rgba(0,201,177,0.2)" stroke="var(--teal)" stroke-width="2"
+            onmouseenter="showTooltip(event,'Station 6 — Karaganda','pH: 7.5 | DO: 8.0 | Turb: 22 NTU','NORMAL')"
+            onmouseleave="hideTooltip()"/>
+          <circle cx="310" cy="120" r="3" fill="var(--teal)"/>
+          <text class="sensor-label" x="322" y="123">S6</text>
+
+          <!-- Legend -->
+          <circle cx="30" cy="240" r="5" fill="none" stroke="var(--green)" stroke-width="2"/>
+          <text x="40" y="244" fill="rgba(90,138,159,0.9)" font-size="8" font-family="Space Mono">Safe</text>
+          <circle cx="75" cy="240" r="5" fill="none" stroke="var(--amber)" stroke-width="2"/>
+          <text x="85" y="244" fill="rgba(90,138,159,0.9)" font-size="8" font-family="Space Mono">Warning</text>
+          <circle cx="130" cy="240" r="5" fill="none" stroke="var(--red)" stroke-width="2"/>
+          <text x="140" y="244" fill="rgba(90,138,159,0.9)" font-size="8" font-family="Space Mono">Danger</text>
+        </svg>
+        <div class="tooltip-map" id="mapTooltip">
+          <strong id="ttStation">—</strong>
+          <span id="ttData" style="font-size:0.72rem;color:var(--text);display:block"></span>
+          <span id="ttStatus" style="font-size:0.7rem;font-family:Space Mono;margin-top:0.2rem;display:block"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SENSOR TABLE -->
+    <div class="table-card">
+      <h3>📋 Live Sensor Readings</h3>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Station</th>
+            <th>pH</th>
+            <th>DO</th>
+            <th>Turb.</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="sensorTable">
+          <tr>
+            <td><span style="color:var(--teal);font-family:var(--font-mono);font-size:0.75rem">S1 Nur-Sultan</span></td>
+            <td>7.4</td><td>8.8</td><td>12 NTU</td>
+            <td><span class="badge safe">SAFE</span></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--teal);font-family:var(--font-mono);font-size:0.75rem">S2 Almaty</span></td>
+            <td>7.1</td><td>9.1</td><td>8 NTU</td>
+            <td><span class="badge safe">SAFE</span></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--teal);font-family:var(--font-mono);font-size:0.75rem">S3 Shymkent</span></td>
+            <td>8.0</td><td>7.2</td><td>52 NTU</td>
+            <td><span class="badge warning">WARN</span></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--red);font-family:var(--font-mono);font-size:0.75rem">S4 Syr Darya ⚠</span></td>
+            <td style="color:var(--red)">7.8</td><td>6.8</td><td style="color:var(--red)">87 NTU</td>
+            <td><span class="badge danger">DANGER</span></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--teal);font-family:var(--font-mono);font-size:0.75rem">S5 Ural River</span></td>
+            <td>7.2</td><td>8.5</td><td>15 NTU</td>
+            <td><span class="badge safe">SAFE</span></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--teal);font-family:var(--font-mono);font-size:0.75rem">S6 Karaganda</span></td>
+            <td>7.5</td><td>8.0</td><td>22 NTU</td>
+            <td><span class="badge safe">SAFE</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  AquaWatch AI v2.3 — Smart Earth 2026 Hackathon · <span>Nazarbayev University</span> · Data updates every 15 minutes · All sensor data simulated for demonstration
+</footer>
+
+<script>
+// ============ TIMESTAMP ============
+function updateTime() {
+  const now = new Date();
+  document.getElementById('timestamp').textContent = now.toLocaleString('en-KZ', {
+    timeZone: 'Asia/Almaty', dateStyle: 'medium', timeStyle: 'medium'
+  }) + ' (AST)';
+  document.getElementById('alertTime').textContent = now.toLocaleTimeString('en-KZ', { hour: '2-digit', minute: '2-digit' });
+}
+updateTime(); setInterval(updateTime, 1000);
+
+// ============ TIME SERIES CHART ============
+const hours = Array.from({length: 24}, (_, i) => {
+  const h = (new Date().getHours() - 23 + i + 24) % 24;
+  return h + ':00';
+});
+
+function makeNoise(base, amp, len) {
+  return Array.from({length: len}, (_, i) =>
+    +(base + amp * Math.sin(i * 0.4 + Math.random() * 0.5)).toFixed(2));
+}
+
+const phData = makeNoise(7.6, 0.3, 24);
+const doData = makeNoise(8.0, 0.8, 24);
+const turbData = [...makeNoise(25, 8, 18), 45, 58, 72, 80, 87, 87];
+
+const ctx1 = document.getElementById('timeSeriesChart').getContext('2d');
+const timeChart = new Chart(ctx1, {
+  type: 'line',
+  data: {
+    labels: hours,
+    datasets: [
+      {
+        label: 'pH',
+        data: phData,
+        borderColor: '#00c9b1',
+        backgroundColor: 'rgba(0,201,177,0.05)',
+        borderWidth: 2, pointRadius: 0, tension: 0.4, yAxisID: 'y'
+      },
+      {
+        label: 'DO (mg/L)',
+        data: doData,
+        borderColor: '#4cff91',
+        backgroundColor: 'rgba(76,255,145,0.05)',
+        borderWidth: 2, pointRadius: 0, tension: 0.4, yAxisID: 'y'
+      },
+      {
+        label: 'Turbidity (NTU/10)',
+        data: turbData.map(v => v / 10),
+        borderColor: '#ff5252',
+        backgroundColor: 'rgba(255,82,82,0.08)',
+        borderWidth: 2, pointRadius: 0, tension: 0.3, fill: true, yAxisID: 'y'
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: {
+        labels: { color: '#5a8a9f', font: { family: 'Space Mono', size: 10 }, boxWidth: 12 }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(10,30,42,0.95)',
+        borderColor: '#1a3d52', borderWidth: 1,
+        titleColor: '#00c9b1', bodyColor: '#e0f0f8',
+        titleFont: { family: 'Space Mono', size: 10 },
+        bodyFont: { family: 'DM Sans', size: 11 }
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: 'rgba(26,61,82,0.4)' },
+        ticks: { color: '#5a8a9f', font: { family: 'Space Mono', size: 9 }, maxTicksLimit: 8 }
+      },
+      y: {
+        grid: { color: 'rgba(26,61,82,0.4)' },
+        ticks: { color: '#5a8a9f', font: { family: 'Space Mono', size: 9 } }
+      }
+    }
+  }
+});
+
+// ============ DONUT CHART ============
+const ctx2 = document.getElementById('donutChart').getContext('2d');
+new Chart(ctx2, {
+  type: 'doughnut',
+  data: {
+    labels: ['Excellent', 'Good', 'Moderate', 'Poor', 'Critical'],
+    datasets: [{
+      data: [2, 2, 1, 1, 1],
+      backgroundColor: ['#4cff91','#00c9b1','#0095ff','#ffb347','#ff5252'],
+      borderColor: '#0a1e2a', borderWidth: 3,
+      hoverOffset: 8
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { color: '#5a8a9f', font: { family: 'Space Mono', size: 9 }, boxWidth: 10, padding: 10 }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(10,30,42,0.95)',
+        borderColor: '#1a3d52', borderWidth: 1,
+        titleColor: '#00c9b1', bodyColor: '#e0f0f8',
+        titleFont: { family: 'Space Mono', size: 10 }
+      }
+    }
+  }
+});
+
+// ============ MAP TOOLTIP ============
+function showTooltip(e, station, data, status) {
+  const tt = document.getElementById('mapTooltip');
+  const map = document.getElementById('mapContainer');
+  const rect = map.getBoundingClientRect();
+  document.getElementById('ttStation').textContent = station;
+  document.getElementById('ttData').textContent = data;
+  const el = document.getElementById('ttStatus');
+  el.textContent = 'Status: ' + status;
+  el.style.color = status.includes('DANGER') ? 'var(--red)' :
+    status.includes('WARNING') ? 'var(--amber)' :
+    status.includes('NORMAL') ? 'var(--teal)' : 'var(--green)';
+  tt.style.left = (e.clientX - rect.left + 10) + 'px';
+  tt.style.top = (e.clientY - rect.top - 10) + 'px';
+  tt.classList.add('show');
+}
+function hideTooltip() {
+  document.getElementById('mapTooltip').classList.remove('show');
+}
+
+// ============ LIVE DATA SIMULATION ============
+const stationData = {
+  'S1 Nur-Sultan': { ph: 7.4, do: 8.8, turb: 12, status: 'safe' },
+  'S2 Almaty':     { ph: 7.1, do: 9.1, turb: 8,  status: 'safe' },
+  'S3 Shymkent':   { ph: 8.0, do: 7.2, turb: 52, status: 'warning' },
+  'S4 Syr Darya':  { ph: 7.8, do: 6.8, turb: 87, status: 'danger' },
+  'S5 Ural River': { ph: 7.2, do: 8.5, turb: 15, status: 'safe' },
+  'S6 Karaganda':  { ph: 7.5, do: 8.0, turb: 22, status: 'safe' }
+};
+
+function jitter(v, d) { return +(v + (Math.random() - 0.5) * d).toFixed(2); }
+
+function liveUpdate() {
+  // Update metric cards with small fluctuations
+  document.getElementById('val-ph').innerHTML = jitter(7.8, 0.1) + ' <span class="unit">pH</span>';
+  document.getElementById('val-do').innerHTML = jitter(8.2, 0.2) + ' <span class="unit">mg/L</span>';
+  document.getElementById('val-turb').innerHTML = jitter(87, 3) + ' <span class="unit">NTU</span>';
+  document.getElementById('val-temp').innerHTML = jitter(14.6, 0.3) + ' <span class="unit">°C</span>';
+  document.getElementById('val-tds').innerHTML = jitter(312, 5) + ' <span class="unit">ppm</span>';
+
+  // Scroll time series chart forward
+  const newPH = jitter(7.8, 0.2);
+  const newDO = jitter(8.2, 0.4);
+  const newTurb = jitter(87, 4) / 10;
+  const now = new Date();
+  const label = now.getHours() + ':' + String(now.getMinutes()).padStart(2,'0');
+
+  timeChart.data.labels.push(label);
+  timeChart.data.labels.shift();
+  timeChart.data.datasets[0].data.push(newPH);
+  timeChart.data.datasets[0].data.shift();
+  timeChart.data.datasets[1].data.push(newDO);
+  timeChart.data.datasets[1].data.shift();
+  timeChart.data.datasets[2].data.push(newTurb);
+  timeChart.data.datasets[2].data.shift();
+  timeChart.update('none');
+}
+
+setInterval(liveUpdate, 4000);
+
+// ============ CONTROLS ============
+function setRange(btn, range) {
+  document.querySelectorAll('.ctrl-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // Simulate data update
+  refreshData();
+}
+
+function switchBasin(basin) {
+  const names = {
+    syr: 'Syr Darya Basin', amu: 'Amu Darya Basin',
+    irtysh: 'Irtysh Basin', ural: 'Ural River'
+  };
+  document.querySelector('.header-left p').textContent =
+    `AI-powered monitoring — ${names[basin]} · Kazakhstan`;
+}
+
+function refreshData() {
+  const btn = document.querySelector('.refresh-btn');
+  btn.textContent = '↻ Refreshing...';
+  btn.style.opacity = '0.6';
+  setTimeout(() => {
+    liveUpdate();
+    btn.textContent = '↻ Refresh Data';
+    btn.style.opacity = '1';
+  }, 800);
+}
+</script>
+</body>
+</html>
